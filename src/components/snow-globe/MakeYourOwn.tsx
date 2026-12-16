@@ -10,6 +10,7 @@ type Status =
   | { kind: "idle" }
   | { kind: "working" }
   | { kind: "notice"; message: string }
+  | { kind: "saved"; url: string }
   | { kind: "error"; message: string };
 
 /**
@@ -22,11 +23,17 @@ export function MakeYourOwn({
   onClose,
   onPicture,
   onFlurry,
+  onSaved,
+  placement = "floating",
 }: {
   open: boolean;
   onClose: () => void;
   onPicture: (url: string) => void;
   onFlurry: (on: boolean) => void;
+  /** Called after a painting is saved, so the page can show it. */
+  onSaved?: () => void;
+  /** "floating" sits above the globe's toolbar; "inline" sits in the page flow. */
+  placement?: "floating" | "inline";
 }) {
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<File | null>(null);
@@ -86,13 +93,18 @@ export function MakeYourOwn({
           body?.error ?? `The picture could not be made (error ${response.status}).`,
         );
       }
-      const result = (await response.json()) as { imageUrl: string; warning?: string };
+      const result = (await response.json()) as {
+        imageUrl: string;
+        warning?: string;
+        globe?: { url: string } | null;
+      };
       onPicture(result.imageUrl);
       setText("");
       setPhoto(null);
-      setStatus(
-        result.warning ? { kind: "notice", message: result.warning } : { kind: "idle" },
-      );
+      if (result.globe) setStatus({ kind: "saved", url: result.globe.url });
+      else if (result.warning) setStatus({ kind: "notice", message: result.warning });
+      else setStatus({ kind: "idle" });
+      onSaved?.();
     } catch (error) {
       const message =
         error instanceof TypeError
@@ -118,7 +130,11 @@ export function MakeYourOwn({
   return (
     <section
       aria-label="Make your own"
-      className={`pointer-events-auto absolute inset-x-3 bottom-[9.5rem] mx-auto max-w-md rounded-md border border-[#5b7d9c] bg-[#0c2038] p-3 shadow-[0_3px_0_#050f1e,0_12px_30px_#030d1c] sm:bottom-[8.5rem] ${
+      className={`${
+        placement === "floating"
+          ? "pointer-events-auto absolute inset-x-3 bottom-[9.5rem] mx-auto max-w-md sm:bottom-[8.5rem]"
+          : "relative mx-auto w-full max-w-md"
+      } rounded-md border border-[#5b7d9c] bg-[#0c2038] p-3 shadow-[0_3px_0_#050f1e,0_12px_30px_#030d1c] ${
         open ? "" : "hidden"
       }`}
     >
@@ -203,6 +219,19 @@ export function MakeYourOwn({
         >
           {status.kind === "working" && progress}
           {status.kind === "notice" && status.message}
+          {status.kind === "saved" && (
+            <>
+              Saved to your pictures.{" "}
+              <a
+                href={status.url}
+                target="_blank"
+                rel="noreferrer"
+                className="font-bold text-[#ffc061] underline"
+              >
+                Open its share link
+              </a>
+            </>
+          )}
           {status.kind === "error" &&
             `${status.message} Your words and photo are still here, so you can try again.`}
           {status.kind === "idle" && `${text.length}/${MAX_LENGTH}`}

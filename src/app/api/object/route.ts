@@ -4,6 +4,7 @@ import path from "node:path";
 import { cutOutBackdrop } from "@/lib/cut-out";
 import { OBJECT_IMAGE_MODEL } from "@/lib/object-image-model";
 import { saveObject } from "@/lib/saved-objects";
+import { createGlobe } from "@/lib/snow-globes";
 
 /** Painting can take a while; give the request room to finish. */
 export const maxDuration = 120;
@@ -73,7 +74,23 @@ export async function POST(request: Request) {
 
     try {
       const saved = await saveObject(description, picture);
-      return Response.json({ imageUrl: saved.imageUrl, saved: true, object: saved });
+      try {
+        const shareToken = await createGlobe(description, saved.id);
+        return Response.json({
+          imageUrl: saved.imageUrl,
+          saved: true,
+          globe: { shareToken, url: `/g/${shareToken}` },
+        });
+      } catch (error) {
+        console.error("Recording a snow globe failed", error);
+        return Response.json({
+          imageUrl: saved.imageUrl,
+          saved: true,
+          globe: null,
+          warning:
+            "Your picture is saved, but the globe's share link could not be made. Try again.",
+        });
+      }
     } catch (error) {
       // The picture is still made: show it, and say it was not kept.
       console.error("Saving a painted object failed", error);

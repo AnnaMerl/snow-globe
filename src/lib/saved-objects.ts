@@ -9,23 +9,8 @@ export type SavedObject = {
   createdAt: string;
 };
 
-let tableReady: Promise<unknown> | null = null;
-
 function sql() {
   return neon(process.env.DATABASE_URL!);
-}
-
-/** Creates the table the first time it is needed. */
-function ensureTable() {
-  tableReady ??= sql()`
-    create table if not exists snow_globe_objects (
-      id uuid primary key,
-      description text not null,
-      image_url text not null,
-      created_at timestamptz not null default now()
-    )
-  `;
-  return tableReady;
 }
 
 /** Stores a painted picture and returns where it lives. */
@@ -39,9 +24,7 @@ export async function saveObject(
     contentType: "image/png",
   });
 
-  await ensureTable();
-  const db = sql();
-  const [row] = await db`
+  const [row] = await sql()`
     insert into snow_globe_objects (id, description, image_url)
     values (${id}, ${description}, ${blob.url})
     returning id, description, image_url, created_at
@@ -51,7 +34,6 @@ export async function saveObject(
 
 /** The most recent pictures first. */
 export async function listObjects(limit = 60): Promise<SavedObject[]> {
-  await ensureTable();
   const rows = await sql()`
     select id, description, image_url, created_at
     from snow_globe_objects

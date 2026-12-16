@@ -16,9 +16,11 @@ type CameraState = "off" | "starting" | "on" | "error";
  * The snow globe on the desk under the winter window, with a cabin inside.
  * Shake it, blow on it (with the button or into the camera), and listen.
  */
-export function SnowGlobe() {
+export function SnowGlobe({ picture }: { picture?: string | null } = {}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handleRef = useRef<SnowGlobeHandle | null>(null);
+  // The picture to start with; read once, when the globe is first made.
+  const startPicture = useRef(picture ?? SCENE);
   const [ready, setReady] = useState(false);
   const music = useMusic();
   const camera = useBlowCamera(() => handleRef.current?.blow());
@@ -36,7 +38,7 @@ export function SnowGlobe() {
   useEffect(() => {
     const handle = createSnowGlobe(canvasRef.current!, () => setReady(true));
     handleRef.current = handle;
-    handle.setObject(SCENE);
+    handle.setObject(startPicture.current);
 
     const onKey = (event: KeyboardEvent) => {
       // Typing in the Make your own box must not shake or blow the globe.
